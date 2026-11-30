@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sqlite-notes": {
+      "command": "uvx",
+      "args": ["mcp-server-sqlite", "--db-path", "/tmp/notes.db"]
+    }
+  }
+}

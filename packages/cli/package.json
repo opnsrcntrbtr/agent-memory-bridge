@@ -1,0 +1,23 @@
+{
+  "name": "agent-memory-bridge",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "CLI to extract, normalize, and migrate Claude memories, instructions, skills, and MCP configs into Google Antigravity",
+  "bin": {
+    "amb": "./dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@agent-memory-bridge/core": "*",
+    "@agent-memory-bridge/ir": "*"
+  }
+}

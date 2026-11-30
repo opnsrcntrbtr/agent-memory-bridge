@@ -1,0 +1,22 @@
+{
+  "name": "agent-memory-bridge-monorepo",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "build": "npm run build -w @agent-memory-bridge/ir && npm run build -w @agent-memory-bridge/core && npm run build -w agent-memory-bridge",
+    "typecheck": "npm run typecheck -w @agent-memory-bridge/ir && npm run typecheck -w @agent-memory-bridge/core && npm run typecheck -w agent-memory-bridge",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "verify": "npm run lint && npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

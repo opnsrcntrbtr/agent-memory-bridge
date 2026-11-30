@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "filesystem-local": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp/sample-workspace"],
+      "env": {
+        "NODE_ENV": "${NODE_ENV}"
+      }
+    },
+    "remote-api": {
+      "type": "http",
+      "url": "https://mcp.example.invalid/mcp",
+      "headers": {
+        "Authorization": "Bearer ${API_TOKEN}"
+      }
+    },
+    "legacy-sse-tool": {
+      "type": "sse",
+      "url": "https://legacy.example.invalid/sse"
+    }
+  }
+}
