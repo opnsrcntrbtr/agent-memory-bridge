@@ -9,6 +9,11 @@
   --ok: #22c55e;
   --warn: #f59e0b;
   --err: #ef4444;
+  --ollie-bg: #1c212b;
+  --ollie-plumage: #4b5563;
+  --ollie-wing: #374151;
+  --ollie-belly: #9ca3af;
+  --ollie-lens: #0f1115;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
 }
 
@@ -19,6 +24,11 @@
     --border: #e2e6ed;
     --text: #111827;
     --muted: #6b7280;
+    --ollie-bg: #f3f4f6;
+    --ollie-plumage: #6b7280;
+    --ollie-wing: #4b5563;
+    --ollie-belly: #d1d5db;
+    --ollie-lens: #1f2937;
   }
 }
 
@@ -75,6 +85,7 @@ body {
 .main {
   padding: 24px;
   overflow-y: auto;
+  padding-bottom: 88px;
 }
 
 .card {
@@ -83,6 +94,14 @@ body {
   border-radius: 10px;
   padding: 16px;
   margin-bottom: 16px;
+}
+
+.demo-banner {
+  border-color: var(--accent);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
 }
 
 .row {
@@ -125,6 +144,11 @@ body {
   cursor: pointer;
 }
 
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn.secondary {
   background: transparent;
   color: var(--text);
@@ -151,4 +175,130 @@ body {
   padding: 12px;
   max-height: 420px;
   overflow: auto;
+}
+
+/* ─── Ollie Mascot Dock & Spotlight ────────────────────────────────────────── */
+
+.sidebar-tutor {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ollie-dock-container {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.ollie-fab {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.ollie-unread-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--warn);
+}
+
+.ollie-popover {
+  width: 350px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
+}
+
+.ollie-scroll {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.spotlight-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 28px;
+}
+
+.spotlight-ring {
+  position: fixed;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition: all 0.2s ease;
+}
+
+.spotlight-card {
+  position: relative;
+  z-index: 61;
+  width: min(460px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.spotlight-protip {
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+@keyframes ollie-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+.ollie-mood-idle .ollie-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ollie-blink 6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ollie-mood-idle .ollie-eye {
+    animation: none;
+  }
+  .spotlight-ring {
+    transition: none;
+  }
 }

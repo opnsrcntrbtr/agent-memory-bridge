@@ -40,7 +40,15 @@ interface SidecarRpcResponse<T> {
 }
 
 export async function callSidecar<T>(
-  method: "ping" | "scan" | "plan" | "migrate" | "rollback" | "listManifests" | "listAdapters",
+  method:
+    | "ping"
+    | "scan"
+    | "plan"
+    | "migrate"
+    | "rollback"
+    | "listManifests"
+    | "listAdapters"
+    | "tutorAsk",
   params: Record<string, unknown> = {},
 ): Promise<T> {
   const res = await invoke<SidecarRpcResponse<T>>("sidecar_rpc", {

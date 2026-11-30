@@ -2,17 +2,29 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import {
+  type ProviderConfig,
   applyPlan,
   createDefaultRegistry,
+  createDistillProvider,
   listRunManifests,
   planAntigravityMigration,
+  redactSecrets,
   rollbackRun,
   scanAllSources,
 } from "@agent-memory-bridge/core";
+import { z } from "zod";
 
 export interface RpcRequest {
   id: string | number;
-  method: "ping" | "scan" | "plan" | "migrate" | "rollback" | "listManifests" | "listAdapters";
+  method:
+    | "ping"
+    | "scan"
+    | "plan"
+    | "migrate"
+    | "rollback"
+    | "listManifests"
+    | "listAdapters"
+    | "tutorAsk";
   params?: Record<string, unknown>;
 }
 
@@ -105,6 +117,28 @@ export async function handleRpcRequest(req: RpcRequest): Promise<RpcResponse> {
       case "listManifests": {
         const manifests = await listRunManifests(stateDir);
         return { id: req.id, ok: true, result: manifests };
+      }
+
+      case "tutorAsk": {
+        const rawQuestion = typeof params.question === "string" ? params.question : "";
+        const safeQuestion = redactSecrets(rawQuestion).redacted;
+        const safeContext = redactSecrets(JSON.stringify(params.context ?? {})).redacted;
+        const providerName = (
+          typeof params.provider === "string" ? params.provider : "ollama"
+        ) as ProviderConfig["provider"];
+        const provider = createDistillProvider({ provider: providerName });
+        const prompt = [
+          "You are Ollie, the concise macOS Archivist Owl tutor for AgentMemoryBridge.",
+          "Answer the user's question in 2-4 concise sentences based on this sanitized app state:",
+          `State: ${safeContext}`,
+          `Question: ${safeQuestion}`,
+          'Respond with JSON: {"answer": "..."}',
+        ].join("\n");
+        const res = await provider.completeStructured(
+          prompt,
+          z.object({ answer: z.string().min(1) }),
+        );
+        return { id: req.id, ok: true, result: res.data };
       }
 
       default:

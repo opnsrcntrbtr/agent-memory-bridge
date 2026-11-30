@@ -82,6 +82,11 @@ npm run tauri build -w @agent-memory-bridge/desktop
    - Lists all migration runs recorded in `~/.agent-memory-bridge/manifests/`.
    - Click **Rollback** on any active run to restore backups and delete created files in LIFO order. If you edited a migrated file after migration, rollback pauses on that file to protect your edits.
 
+### In-App Mascot Tutor (Ollie)
+- **9-Step Spotlight Guided Tour:** Launches on first run (and can be re-opened anytime via **Replay Tour** in the sidebar) to walk through TCC permissions, reversible plugin vs `.agents/` isolation, memory exports, secret masking, distillation, and LIFO rollback.
+- **Zero-Risk Demo Sandbox:** Click **Try Demo Sandbox** in the sidebar (or in the tour) to practice the complete **Scan → Preview Diffs → Apply → Rollback** flow in memory using anonymized fixtures — real `~/.claude` and `~/.gemini` files remain untouched.
+- **State-Reactive Tips & Ask Ollie:** The collapsible bottom-right Ollie dock surfaces live tips (e.g., macOS TCC prompts, legacy SSE `mcp-remote` warnings, 24 KB rule splits, and Antigravity MCP `variables`) and answers questions via an instant offline FAQ or optional local Ollama/BYOK LLM using strictly sanitized app state (never raw file contents or secrets).
+
 ---
 
 ## CLI Quickstart (`amb`)

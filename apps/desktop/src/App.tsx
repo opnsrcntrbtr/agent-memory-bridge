@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   type ManifestSummary,
   type MigrationBundle,
@@ -11,11 +11,18 @@ import {
   hasApiKey,
   storeApiKey,
 } from "./lib/rpc";
+import { MascotDock } from "./mascot/MascotDock";
+import { SpotlightOverlay } from "./mascot/SpotlightOverlay";
+import { DEMO_BUNDLE, DEMO_PLAN, DEMO_TCC_REPORT, createDemoManifest } from "./mascot/demo-sandbox";
+import { type TutorAppState, resolveContextTips, resolveMascotMood } from "./mascot/state-tips";
+import { OLLIE_TOUR_STEPS } from "./mascot/tour-steps";
+import type { DesktopTabId } from "./mascot/types";
 
-type TabId = "discovery" | "items" | "diff" | "distill" | "rollback";
+const TOUR_STORAGE_KEY = "amb.ollie.tourCompleted";
+const MUTE_STORAGE_KEY = "amb.ollie.muted";
 
 export function App() {
-  const [tab, setTab] = useState<TabId>("discovery");
+  const [tab, setTab] = useState<DesktopTabId>("discovery");
   const [tcc, setTcc] = useState<TccAccessReport | null>(null);
   const [workspaceRoot, setWorkspaceRoot] = useState("");
   const [archivePath, setArchivePath] = useState("");
@@ -38,6 +45,25 @@ export function App() {
 
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const [justSucceeded, setJustSucceeded] = useState(false);
+
+  // Ollie Tutor & Demo Sandbox state
+  const [demoMode, setDemoMode] = useState(false);
+  const [tourActive, setTourActive] = useState(() => {
+    try {
+      return window.localStorage.getItem(TOUR_STORAGE_KEY) !== "true";
+    } catch {
+      return false;
+    }
+  });
+  const [tourStepIndex, setTourStepIndex] = useState(0);
+  const [ollieMuted, setOllieMuted] = useState(() => {
+    try {
+      return window.localStorage.getItem(MUTE_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     void checkTccAccess()
@@ -53,6 +79,60 @@ export function App() {
       .catch(() => setKeyStored(false));
   }, [distillProvider]);
 
+  const startTour = useCallback(() => {
+    setTourStepIndex(0);
+    setTourActive(true);
+    const first = OLLIE_TOUR_STEPS[0];
+    if (first) setTab(first.tab);
+  }, []);
+
+  const closeTour = useCallback(() => {
+    setTourActive(false);
+    try {
+      window.localStorage.setItem(TOUR_STORAGE_KEY, "true");
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const goToTourStep = useCallback((nextIdx: number) => {
+    const clamped = Math.max(0, Math.min(OLLIE_TOUR_STEPS.length - 1, nextIdx));
+    setTourStepIndex(clamped);
+    const step = OLLIE_TOUR_STEPS[clamped];
+    if (step) setTab(step.tab);
+  }, []);
+
+  function startDemoSandbox() {
+    setDemoMode(true);
+    setTourActive(false);
+    setTcc(DEMO_TCC_REPORT);
+    setWorkspaceRoot("demo://sample-repo");
+    setArchivePath("");
+    setBundle(DEMO_BUNDLE);
+    setPlan(DEMO_PLAN);
+    setSelectedOp(DEMO_PLAN.operations[0] ?? null);
+    setManifests([]);
+    setJustSucceeded(false);
+    setTab("discovery");
+    setStatusMsg(
+      "Demo Sandbox loaded — click Scan, Preview Diffs, Apply, and Rollback safely in memory.",
+    );
+  }
+
+  function exitDemoSandbox() {
+    setDemoMode(false);
+    setBundle(null);
+    setPlan(null);
+    setSelectedOp(null);
+    setManifests([]);
+    setWorkspaceRoot("");
+    setJustSucceeded(false);
+    setStatusMsg("Exited Demo Sandbox.");
+    void checkTccAccess()
+      .then(setTcc)
+      .catch(() => setTcc(null));
+  }
+
   async function pickWorkspace() {
     const selected = await open({ directory: true, multiple: false });
     if (typeof selected === "string") setWorkspaceRoot(selected);
@@ -67,7 +147,18 @@ export function App() {
   }
 
   async function handleScan() {
+    if (demoMode) {
+      setBundle(DEMO_BUNDLE);
+      setJustSucceeded(false);
+      setStatusMsg(
+        `[Demo] Scanned ${DEMO_BUNDLE.stats.totalItems} item(s) across ${DEMO_BUNDLE.sourcesScanned.length} source(s).`,
+      );
+      setTab("items");
+      return;
+    }
+
     setBusy(true);
+    setJustSucceeded(false);
     setStatusMsg("Scanning Claude sources...");
     try {
       const res = await callSidecar<MigrationBundle>("scan", {
@@ -87,7 +178,16 @@ export function App() {
   }
 
   async function handlePlan() {
+    if (demoMode) {
+      setPlan(DEMO_PLAN);
+      setSelectedOp(DEMO_PLAN.operations[0] ?? null);
+      setStatusMsg(`[Demo] Planned ${DEMO_PLAN.operations.length} file operation(s) (0 written).`);
+      setTab("diff");
+      return;
+    }
+
     setBusy(true);
+    setJustSucceeded(false);
     setStatusMsg("Planning migration (dry-run)...");
     try {
       const res = await callSidecar<MigrationPlanView>("plan", {
@@ -110,7 +210,18 @@ export function App() {
   }
 
   async function handleApply() {
+    if (demoMode) {
+      const demoRun = createDemoManifest();
+      setManifests((prev) => [demoRun, ...prev]);
+      setJustSucceeded(true);
+      setStatusMsg(
+        `[Demo] Simulated atomic apply ${demoRun.runId} (${demoRun.operations.length} operations).`,
+      );
+      return;
+    }
+
     setBusy(true);
+    setJustSucceeded(false);
     setStatusMsg("Applying migration atomically...");
     try {
       const res = await callSidecar<{ runId: string; outcomes: unknown[] }>("migrate", {
@@ -122,6 +233,7 @@ export function App() {
         exportMcpMemory,
         exportMem0,
       });
+      setJustSucceeded(true);
       setStatusMsg(`Applied run ${res.runId} (${res.outcomes.length} operations).`);
       await refreshManifests();
     } catch (err) {
@@ -132,6 +244,7 @@ export function App() {
   }
 
   async function refreshManifests() {
+    if (demoMode) return;
     try {
       const list = await callSidecar<ManifestSummary[]>("listManifests");
       setManifests(list);
@@ -141,11 +254,25 @@ export function App() {
   }
 
   async function handleRollback(runId: string) {
+    if (demoMode) {
+      setManifests((prev) =>
+        prev.map((m) => (m.runId === runId ? { ...m, rolledBackAt: new Date().toISOString() } : m)),
+      );
+      setJustSucceeded(true);
+      setStatusMsg(`[Demo] Rolled back ${runId} cleanly in memory.`);
+      return;
+    }
+
     setBusy(true);
+    setJustSucceeded(false);
     try {
-      const res = await callSidecar<{ runId: string; abortedOnUserEdit: boolean }>("rollback", {
+      const res = await callSidecar<{
+        runId: string;
+        abortedOnUserEdit: boolean;
+      }>("rollback", {
         runId,
       });
+      setJustSucceeded(!res.abortedOnUserEdit);
       setStatusMsg(
         res.abortedOnUserEdit
           ? `Rollback ${res.runId} paused to preserve post-migration user edits.`
@@ -167,6 +294,38 @@ export function App() {
     setStatusMsg(`Stored ${distillProvider} API key in macOS Keychain.`);
   }
 
+  const tutorState: TutorAppState = useMemo(
+    () => ({
+      tab,
+      demoMode,
+      busy,
+      justSucceeded,
+      tcc,
+      bundle,
+      plan,
+      manifests,
+    }),
+    [tab, demoMode, busy, justSucceeded, tcc, bundle, plan, manifests],
+  );
+
+  const contextTips = useMemo(() => resolveContextTips(tutorState), [tutorState]);
+  const mascotMood = useMemo(
+    () => resolveMascotMood(tutorState, ollieMuted),
+    [tutorState, ollieMuted],
+  );
+
+  function toggleMute() {
+    setOllieMuted((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(MUTE_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }
+
   return (
     <div className="layout">
       <aside className="sidebar">
@@ -178,7 +337,7 @@ export function App() {
             ["diff", "3. Diff & Apply"],
             ["distill", "4. Distill & Keys"],
             ["rollback", "5. Rollback History"],
-          ] as Array<[TabId, string]>
+          ] as Array<[DesktopTabId, string]>
         ).map(([id, label]) => (
           <button
             key={id}
@@ -192,9 +351,41 @@ export function App() {
             {label}
           </button>
         ))}
+
+        <div className="sidebar-tutor">
+          <div style={{ fontSize: 11, color: "var(--muted)", paddingLeft: 4 }}>Ollie Tutor</div>
+          <button
+            type="button"
+            className="btn secondary"
+            style={{ fontSize: 12, padding: "6px 10px" }}
+            onClick={startTour}
+          >
+            Replay Tour
+          </button>
+          <button
+            type="button"
+            className="btn secondary"
+            style={{ fontSize: 12, padding: "6px 10px" }}
+            onClick={demoMode ? exitDemoSandbox : startDemoSandbox}
+          >
+            {demoMode ? "Exit Demo Sandbox" : "Try Demo Sandbox"}
+          </button>
+        </div>
       </aside>
 
       <main className="main">
+        {demoMode && (
+          <div className="card demo-banner">
+            <div>
+              <strong>Demo Sandbox Active</strong> — Real <code>~/.claude</code> and{" "}
+              <code>~/.gemini</code> files are untouched.
+            </div>
+            <button type="button" className="btn secondary" onClick={exitDemoSandbox}>
+              Exit Demo
+            </button>
+          </div>
+        )}
+
         {statusMsg && (
           <div className="card">
             <strong>Status:</strong> {statusMsg}
@@ -203,7 +394,7 @@ export function App() {
 
         {tab === "discovery" && (
           <>
-            <div className="card">
+            <div className="card" data-tour="tcc-status">
               <h3>macOS Access & TCC Status</h3>
               <div className="row">
                 <span className={`pill ${tcc?.claudeCodeReadable ? "ok" : "warn"}`}>
@@ -218,7 +409,7 @@ export function App() {
               </div>
             </div>
 
-            <div className="card">
+            <div className="card" data-tour="sources-picker">
               <h3>Sources & Target</h3>
               <div className="row" style={{ marginBottom: 10 }}>
                 <input
@@ -248,7 +439,7 @@ export function App() {
                   Choose ZIP
                 </button>
               </div>
-              <div className="row">
+              <div className="row" data-tour="target-scope">
                 <select
                   className="select"
                   value={target}
@@ -283,7 +474,7 @@ export function App() {
 
         {tab === "items" && (
           <>
-            <div className="card">
+            <div className="card" data-tour="ir-counts">
               <h3>Discovered IR Items</h3>
               {bundle ? (
                 <div className="grid-3">
@@ -305,7 +496,7 @@ export function App() {
               )}
             </div>
 
-            <div className="card">
+            <div className="card" data-tour="memory-exports">
               <h3>Persistent Memory Store Exports</h3>
               <div className="row">
                 <label>
@@ -346,8 +537,12 @@ export function App() {
         )}
 
         {tab === "diff" && (
-          <div className="card">
-            <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+          <div className="card" data-tour="diff-preview">
+            <div
+              className="row"
+              style={{ justifyContent: "space-between", marginBottom: 12 }}
+              data-tour="apply-controls"
+            >
               <h3 style={{ margin: 0 }}>Planned Operations ({plan?.operations.length ?? 0})</h3>
               <div className="row">
                 <select
@@ -373,7 +568,13 @@ export function App() {
             </div>
 
             {plan && (
-              <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: 12 }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "280px 1fr",
+                  gap: 12,
+                }}
+              >
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {plan.operations.map((op) => (
                     <button
@@ -399,7 +600,7 @@ export function App() {
         )}
 
         {tab === "distill" && (
-          <div className="card">
+          <div className="card" data-tour="distill-panel">
             <h3>LLM Distillation & macOS Keychain</h3>
             <div className="row" style={{ marginBottom: 12 }}>
               <select
@@ -441,7 +642,7 @@ export function App() {
         )}
 
         {tab === "rollback" && (
-          <div className="card">
+          <div className="card" data-tour="rollback-list">
             <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
               <h3 style={{ margin: 0 }}>Migration Manifests & One-Click Rollback</h3>
               <button
@@ -477,6 +678,29 @@ export function App() {
           </div>
         )}
       </main>
+
+      <MascotDock
+        mood={mascotMood}
+        tips={contextTips}
+        appState={tutorState}
+        distillProvider={distillProvider}
+        muted={ollieMuted}
+        onToggleMute={toggleMute}
+        onReplayTour={startTour}
+        onStartDemo={startDemoSandbox}
+        onNavigateTab={setTab}
+      />
+
+      {tourActive && (
+        <SpotlightOverlay
+          steps={OLLIE_TOUR_STEPS}
+          stepIndex={tourStepIndex}
+          onNext={() => goToTourStep(tourStepIndex + 1)}
+          onPrev={() => goToTourStep(tourStepIndex - 1)}
+          onClose={closeTour}
+          onStartDemo={startDemoSandbox}
+        />
+      )}
     </div>
   );
 }
