@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { EpisodicFact } from "@agent-memory-bridge/ir";
 import { afterEach, describe, expect, it } from "vitest";
-import type { z } from "zod";
 import {
   buildMcpMemoryServerEntry,
   exportMcpMemoryGraphJsonl,
@@ -11,7 +10,11 @@ import {
 import { exportMem0BatchJson } from "../src/adapters/targets/memory-store/mem0-exporter.js";
 import { renderMemoryIndexMarkdown } from "../src/adapters/targets/memory-store/memory-bank.js";
 import { distillConversations } from "../src/distill/pipeline.js";
-import type { DistillCompletionResult, DistillProvider } from "../src/distill/providers.js";
+import type {
+  DistillCompletionResult,
+  DistillProvider,
+  StructuredSchema,
+} from "../src/distill/providers.js";
 import { sha256 } from "../src/safety/hash.js";
 import type { NormalizedConversation } from "../src/streaming/prefilter.js";
 
@@ -76,7 +79,7 @@ describe("distill pipeline & persistent memory exporters", () => {
       estimateTokens: (t) => Math.ceil(t.length / 4),
       async completeStructured<T>(
         prompt: string,
-        schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+        schema: StructuredSchema<T>,
       ): Promise<DistillCompletionResult<T>> {
         seenPrompts.push(prompt);
         const payload = {

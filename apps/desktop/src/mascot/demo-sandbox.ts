@@ -279,6 +279,20 @@ export const DEMO_PLAN: MigrationPlanView = {
       content:
         '{"type":"entity","name":"User_preference","entityType":"preference","observations":["Verification Gate: Always run npm run verify before committing."]}\n',
     },
+    {
+      targetPath: "sample-repo/AGENTS.md",
+      sourceRef: "amb:codex-agents-md",
+      isVcsTracked: true,
+      content:
+        "# Global TypeScript & Python Style\n\nPrefer strict TypeScript ESM with Vitest and uv + ruff for Python.\n",
+    },
+    {
+      targetPath: "sample-repo/.codex/config.toml",
+      sourceRef: "amb:codex-config-toml",
+      isVcsTracked: false,
+      content:
+        '[mcp_servers."remote-api"]\nurl = "https://mcp.example.invalid/mcp"\n\n[mcp_servers."remote-api".http_headers]\nAuthorization = "Bearer ${API_TOKEN}"\n',
+    },
   ],
 };
 

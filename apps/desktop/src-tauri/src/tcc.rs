@@ -16,7 +16,9 @@ fn is_readable(path: &PathBuf) -> bool {
 
 #[tauri::command]
 pub fn check_tcc_access() -> TccAccessReport {
-    let home = dirs::home_dir().unwrap_or_default();
+    let home = std::env::var("AMB_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| dirs::home_dir().unwrap_or_default());
     let claude_code = home.join(".claude");
     let claude_desktop = home.join("Library/Application Support/Claude");
     let antigravity = home.join(".gemini/config");

@@ -2,6 +2,12 @@
 
 Open-source **macOS desktop app**, **CLI (`amb`)**, and **TypeScript library (`@agent-memory-bridge/core`)** that extracts, normalizes, and safely migrates AI assistant memories, instructions, skills, subagents, and MCP server configurations from **Claude** into **Google Antigravity** — and is extensible to **Cursor**, **Windsurf**, and **OpenAI Codex**.
 
+## Demo
+
+<video src="docs/assets/agent-memory-bridge-demo.mp4" controls width="100%"></video>
+
+> Watch the walkthrough ([`docs/assets/agent-memory-bridge-demo.mp4`](docs/assets/agent-memory-bridge-demo.mp4), 624 KB H.264): Ollie's Guided Tour → Scan → Secret-Masked Diff Preview → Atomic Apply to Google Antigravity + OpenAI Codex → Safe LIFO Rollback.
+
 ---
 
 ## Product Overview

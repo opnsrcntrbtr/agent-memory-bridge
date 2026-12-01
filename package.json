@@ -17,6 +17,14 @@
     "@biomejs/biome": "^1.9.4",
     "@types/node": "^22.10.0",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "@biomejs/biome@1.9.4": true,
+    "fsevents@2.3.3": true,
+    "esbuild@0.25.12": true
+  },
+  "dependencies": {
+    "diff": "9.0.0"
   }
 }

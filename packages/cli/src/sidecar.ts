@@ -37,7 +37,8 @@ export interface RpcResponse {
 
 export async function handleRpcRequest(req: RpcRequest): Promise<RpcResponse> {
   const params = req.params ?? {};
-  const homeDir = typeof params.homeDir === "string" ? params.homeDir : homedir();
+  const homeDir =
+    typeof params.homeDir === "string" ? params.homeDir : (process.env.AMB_HOME ?? homedir());
   const workspaceRoot =
     typeof params.workspaceRoot === "string" ? params.workspaceRoot : process.cwd();
   const stateDir = join(homeDir, ".agent-memory-bridge");
@@ -78,19 +79,55 @@ export async function handleRpcRequest(req: RpcRequest): Promise<RpcResponse> {
           workspaceRoot,
           archivePath: typeof params.archivePath === "string" ? params.archivePath : undefined,
         });
-        const plan = await planAntigravityMigration(bundle, {
-          scope:
-            params.scope === "global" || params.scope === "workspace" || params.scope === "all"
-              ? params.scope
-              : "all",
-          homeDir,
-          workspaceRoot,
-          pluginName: typeof params.pluginName === "string" ? params.pluginName : "imported-claude",
-          bridgeLegacySse: Boolean(params.bridgeLegacySse),
-          exportMemoryBank: Boolean(params.exportMemoryBank),
-          exportMcpMemory: Boolean(params.exportMcpMemory),
-          exportMem0: Boolean(params.exportMem0),
-        });
+        const targetId = typeof params.target === "string" ? params.target : "antigravity";
+        const scope =
+          params.scope === "global" || params.scope === "workspace" || params.scope === "all"
+            ? params.scope
+            : "all";
+        const pluginName =
+          typeof params.pluginName === "string" ? params.pluginName : "imported-claude";
+
+        let plan: Awaited<ReturnType<typeof planAntigravityMigration>>;
+        if (targetId === "antigravity" || targetId === "antigravity+codex") {
+          plan = await planAntigravityMigration(bundle, {
+            scope,
+            homeDir,
+            workspaceRoot,
+            pluginName,
+            bridgeLegacySse: Boolean(params.bridgeLegacySse),
+            exportMemoryBank: Boolean(params.exportMemoryBank),
+            exportMcpMemory: Boolean(params.exportMcpMemory),
+            exportMem0: Boolean(params.exportMem0),
+          });
+          if (targetId === "antigravity+codex") {
+            const codexAdapter = createDefaultRegistry().getTarget("codex");
+            if (codexAdapter) {
+              const codexRoot = scope === "global" ? homeDir : workspaceRoot;
+              const codexPlan = await codexAdapter.plan(bundle, {
+                targetRoot: codexRoot,
+                namespacePrefix: `${pluginName}-`,
+                isVcsTracked: scope !== "global",
+              });
+              plan = {
+                ...plan,
+                targetSystem: "antigravity+codex",
+                operations: [...plan.operations, ...codexPlan.operations],
+                warnings: [...plan.warnings, ...codexPlan.warnings],
+                unconvertibleItems: [...plan.unconvertibleItems, ...codexPlan.unconvertibleItems],
+              };
+            }
+          }
+        } else {
+          const targetAdapter = createDefaultRegistry().getTarget(targetId);
+          if (!targetAdapter) {
+            throw new Error(`Unknown target adapter: ${targetId}`);
+          }
+          plan = await targetAdapter.plan(bundle, {
+            targetRoot: workspaceRoot,
+            namespacePrefix: `${pluginName}-`,
+            isVcsTracked: true,
+          });
+        }
 
         if (req.method === "plan") {
           return { id: req.id, ok: true, result: plan };

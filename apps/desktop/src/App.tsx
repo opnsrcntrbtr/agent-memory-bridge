@@ -26,7 +26,7 @@ export function App() {
   const [tcc, setTcc] = useState<TccAccessReport | null>(null);
   const [workspaceRoot, setWorkspaceRoot] = useState("");
   const [archivePath, setArchivePath] = useState("");
-  const [target, setTarget] = useState("antigravity");
+  const [target, setTarget] = useState("antigravity+codex");
   const [scope, setScope] = useState<"global" | "workspace" | "all">("all");
   const [conflictPolicy, setConflictPolicy] = useState<"skip" | "overwrite" | "keep-both">("skip");
   const [exportMemoryBank, setExportMemoryBank] = useState(true);
@@ -100,6 +100,129 @@ export function App() {
     setTourStepIndex(clamped);
     const step = OLLIE_TOUR_STEPS[clamped];
     if (step) setTab(step.tab);
+  }, []);
+
+  // Scripted end-to-end walkthrough for recording (active only when VITE_AUTO_DEMO=1)
+  useEffect(() => {
+    if (import.meta.env.VITE_AUTO_DEMO !== "1") return;
+    let cancelled = false;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const demoWs = "/tmp/amb-demo-home/workspace";
+
+    void (async () => {
+      setTab("discovery");
+      setWorkspaceRoot(demoWs);
+      setTarget("antigravity+codex");
+      setTourStepIndex(0);
+      setTourActive(true);
+      await sleep(3200);
+      if (cancelled) return;
+
+      setTourStepIndex(1);
+      await sleep(3000);
+      if (cancelled) return;
+
+      setTourStepIndex(2);
+      await sleep(3000);
+      if (cancelled) return;
+
+      setTourActive(false);
+      setStatusMsg("Scanning Claude Code + Desktop sources...");
+      await sleep(1200);
+      if (cancelled) return;
+
+      const scanned = await callSidecar<MigrationBundle>("scan", {
+        workspaceRoot: demoWs,
+      });
+      if (cancelled) return;
+      setBundle(scanned);
+      setStatusMsg(
+        `Scanned ${scanned.stats.totalItems} item(s) across ${scanned.sourcesScanned.length} source(s).`,
+      );
+      setTab("items");
+      await sleep(4500);
+      if (cancelled) return;
+
+      setStatusMsg("Planning Antigravity + OpenAI Codex migration (dry-run)...");
+      const planned = await callSidecar<MigrationPlanView>("plan", {
+        workspaceRoot: demoWs,
+        target: "antigravity+codex",
+        scope: "all",
+        exportMemoryBank: true,
+        exportMcpMemory: true,
+        exportMem0: false,
+      });
+      if (cancelled) return;
+      setPlan(planned);
+      setTab("diff");
+      setStatusMsg(
+        `Planned ${planned.operations.length} file operation(s) for Antigravity + Codex.`,
+      );
+
+      const keyPatterns = [
+        "plugin.json",
+        "mcp_config.json",
+        "typescript.md",
+        "AGENTS.md",
+        "config.toml",
+        "mcp-graph.jsonl",
+      ];
+      const showcaseOps = keyPatterns
+        .map((pat) => planned.operations.find((o) => o.targetPath.includes(pat)))
+        .filter((o): o is PlannedOperationView => Boolean(o));
+      const opsToShow = showcaseOps.length > 0 ? showcaseOps : planned.operations.slice(0, 6);
+
+      for (const op of opsToShow) {
+        if (cancelled) return;
+        setSelectedOp(op);
+        await sleep(2200);
+      }
+      if (cancelled) return;
+
+      setStatusMsg("Applying migration atomically to Antigravity + Codex...");
+      const applied = await callSidecar<{ runId: string; outcomes: unknown[] }>("migrate", {
+        workspaceRoot: demoWs,
+        target: "antigravity+codex",
+        scope: "all",
+        onConflict: "overwrite",
+        exportMemoryBank: true,
+        exportMcpMemory: true,
+        exportMem0: false,
+      });
+      if (cancelled) return;
+      setJustSucceeded(true);
+      setStatusMsg(`Applied run ${applied.runId} (${applied.outcomes.length} operations).`);
+      await sleep(3500);
+      if (cancelled) return;
+
+      setJustSucceeded(false);
+      setTab("distill");
+      await sleep(4200);
+      if (cancelled) return;
+
+      setTab("rollback");
+      const list = await callSidecar<ManifestSummary[]>("listManifests");
+      if (cancelled) return;
+      setManifests(list);
+      await sleep(2800);
+      if (cancelled) return;
+
+      const active = list.find((m) => m.rolledBackAt === null);
+      if (active) {
+        const rb = await callSidecar<{ runId: string; abortedOnUserEdit: boolean }>("rollback", {
+          runId: active.runId,
+        });
+        if (cancelled) return;
+        setJustSucceeded(!rb.abortedOnUserEdit);
+        setStatusMsg(`Rolled back ${rb.runId} cleanly — all target files restored.`);
+        const refreshed = await callSidecar<ManifestSummary[]>("listManifests");
+        if (!cancelled) setManifests(refreshed);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function startDemoSandbox() {
@@ -193,6 +316,7 @@ export function App() {
       const res = await callSidecar<MigrationPlanView>("plan", {
         workspaceRoot: workspaceRoot || undefined,
         archivePath: archivePath || undefined,
+        target,
         scope,
         exportMemoryBank,
         exportMcpMemory,
@@ -227,6 +351,7 @@ export function App() {
       const res = await callSidecar<{ runId: string; outcomes: unknown[] }>("migrate", {
         workspaceRoot: workspaceRoot || undefined,
         archivePath: archivePath || undefined,
+        target,
         scope,
         onConflict: conflictPolicy,
         exportMemoryBank,
@@ -445,10 +570,11 @@ export function App() {
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
                 >
+                  <option value="antigravity+codex">Google Antigravity + OpenAI Codex</option>
                   <option value="antigravity">Google Antigravity (Plugin + .agents/)</option>
+                  <option value="codex">OpenAI Codex (AGENTS.md + config.toml)</option>
                   <option value="cursor">Cursor (.cursor/rules + mcp.json)</option>
                   <option value="windsurf">Windsurf (.windsurf/)</option>
-                  <option value="codex">OpenAI Codex (AGENTS.md + config.toml)</option>
                 </select>
                 <select
                   className="select"

@@ -1,15 +1,31 @@
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
 
-#[tauri::command]
-pub fn sidecar_rpc(method: String, params: Value) -> Result<Value, String> {
-    let mut child = Command::new("amb")
+fn spawn_sidecar() -> Result<Child, String> {
+    if let Ok(child) = Command::new("amb")
         .arg("sidecar")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Failed to spawn amb sidecar: {e}"))?;
+    {
+        return Ok(child);
+    }
+
+    let dev_cli = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/cli/dist/index.js");
+    Command::new("node")
+        .arg(&dev_cli)
+        .arg("sidecar")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to spawn amb sidecar (PATH or {}): {e}", dev_cli.display()))
+}
+
+#[tauri::command]
+pub fn sidecar_rpc(method: String, params: Value) -> Result<Value, String> {
+    let mut child = spawn_sidecar()?;
 
     let req = json!({
         "id": 1,

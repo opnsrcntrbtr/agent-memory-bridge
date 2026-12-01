@@ -1,4 +1,6 @@
-import type { z } from "zod";
+export interface StructuredSchema<T> {
+  parse(input: unknown): T;
+}
 
 export interface DistillCompletionResult<T> {
   data: T;
@@ -13,7 +15,7 @@ export interface DistillProvider {
   estimateTokens(text: string): number;
   completeStructured<T>(
     prompt: string,
-    schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema: StructuredSchema<T>,
   ): Promise<DistillCompletionResult<T>>;
 }
 
@@ -62,7 +64,7 @@ export class OpenAiCompatibleProvider implements DistillProvider {
 
   async completeStructured<T>(
     prompt: string,
-    schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema: StructuredSchema<T>,
   ): Promise<DistillCompletionResult<T>> {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -125,7 +127,7 @@ export class GeminiProvider implements DistillProvider {
 
   async completeStructured<T>(
     prompt: string,
-    schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema: StructuredSchema<T>,
   ): Promise<DistillCompletionResult<T>> {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
     const res = await fetch(url, {
@@ -179,7 +181,7 @@ export class AnthropicProvider implements DistillProvider {
 
   async completeStructured<T>(
     prompt: string,
-    schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+    schema: StructuredSchema<T>,
   ): Promise<DistillCompletionResult<T>> {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
